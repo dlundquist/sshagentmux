@@ -14,17 +14,17 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 
+from base64 import b64encode
 import hashlib
 import pwd
-import re
 import socket
-import SocketServer
+import socketserver
 import struct
 import subprocess
 import sys
 
 
-class BaseAgentRequestHandler(SocketServer.BaseRequestHandler):
+class BaseAgentRequestHandler(socketserver.BaseRequestHandler):
     SSH2_AGENTC_REQUEST_IDENTITIES = 11
     SSH2_AGENT_IDENTITIES_ANSWER = 12
     SSH2_AGENTC_SIGN_REQUEST = 13
@@ -34,7 +34,7 @@ class BaseAgentRequestHandler(SocketServer.BaseRequestHandler):
         """
         Collect user and process info of peer
         """
-        if sys.platform == 'linux2':
+        if sys.platform == 'linux2' or sys.platform == 'linux':
             SO_PEERCRED = 17
 
             peercred = self.request.getsockopt(socket.SOL_SOCKET, SO_PEERCRED,
@@ -64,10 +64,10 @@ class BaseAgentRequestHandler(SocketServer.BaseRequestHandler):
         raise Exception('Unimplemented')
 
     def _key_digest(self, key_blob):
-        m = hashlib.md5()
+        m = hashlib.sha256()
         m.update(key_blob)
 
-        return ':'.join(re.findall(r'.{1,2}', m.hexdigest(), re.DOTALL))
+        return b64encode(m.digest()).decode("utf-8").rstrip("=")
 
     def _parse_identities(self, response):
         """
@@ -157,4 +157,4 @@ class BaseAgentRequestHandler(SocketServer.BaseRequestHandler):
         self.process_info = 'pid={}'.format(self.peer_pid)
         ps_cmd = ['ps', '-o', 'args', '-ww', '-p', '{}'.format(self.peer_pid)]
         ps_output = subprocess.check_output(ps_cmd)
-        self.process_info = ps_output.split('\n')[1]
+        self.process_info = ps_output.splitlines()[1]

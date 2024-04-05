@@ -77,7 +77,7 @@ Authorization will be stored in a SQLite database:
 Setup
 =====
 ```
-    $ python setup.py install
+    $ python3 setup.py install
 ```
 
 

@@ -18,10 +18,10 @@ import argparse
 import atexit
 import logging
 import os
-import Queue
+import queue
 import re
 import signal
-import SocketServer
+import socketserver
 import sqlite3
 import stat
 import struct
@@ -102,17 +102,17 @@ class AgentProxyRequestHandler(BaseAgentRequestHandler):
         return self._build_identities_answer(identities)
 
 
-class AuthorizationProxy(SocketServer.ThreadingUnixStreamServer):
+class AuthorizationProxy(socketserver.ThreadingUnixStreamServer):
     def __init__(self, listening_sock, db_path, upstream_sock):
         # XXX BaseServer is an old style class, so we need to explicitly call
         # our parents initializer
-        SocketServer.ThreadingUnixStreamServer. \
+        socketserver.ThreadingUnixStreamServer. \
             __init__(self, listening_sock, AgentProxyRequestHandler)
 
         self.authorizer = Authorizer(db_path)
 
         # Shared request queue
-        request_queue = Queue.Queue(100)
+        request_queue = queue.Queue(100)
         # Start first consumer thread
         self.agent = UpstreamSocketThread(upstream_sock, queue=request_queue)
         self.agent.start()
@@ -156,7 +156,7 @@ def start_agent():
     """
     Start ssh-agent and return auth socket path
     """
-    agent_output = subprocess.check_output('/usr/bin/ssh-agent')
+    agent_output = subprocess.check_output('/usr/bin/ssh-agent').decode('utf-8')
 
     match = re.search(r'SSH_AUTH_SOCK=([^;]+);.*SSH_AGENT_PID=(\d+);',
                       agent_output, re.MULTILINE | re.DOTALL)
@@ -299,12 +299,12 @@ def main():
             with open(args.pidfile) as f:
                 os.kill(int(f.read()), signal.SIGTERM)
         else:
-            print >>sys.stderr, 'Not running'
+            print('Not running', file=sys.stderr)
             raise SystemExit(1)
     elif args.action == 'debug':
         authorization_proxy(args)
     else:
-        print >>sys.stderr, 'Unknown command {!r}'.format(sys.argv[1])
+        print('Unknown command {!r}'.format(sys.argv[1]), file=sys.stderr)
         raise SystemExit(1)
 
 

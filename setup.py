@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 # vim: tabstop=4 shiftwidth=4 softtabstop=4
 #
 # Copyright 2015, IBM
@@ -22,16 +22,16 @@ setup(
     version='0.0.1',
     packages=find_packages(),
     license='Apache2',
-    description = 'SSH Agent Authorization Proxy and Multiplexer',
-    author = 'Dustin Lundquist',
-    author_email = 'dustin@null-ptr.net',
-    url = 'https://github.com/blueboxgroup/sshagentmux',
-    download_url = 'https://github.com/blueboxgroup/sshagentmux/tarball/v0.0.1',
+    description='SSH Agent Authorization Proxy and Multiplexer',
+    author='Dustin Lundquist',
+    author_email='dustin@null-ptr.net',
+    url='https://github.com/blueboxgroup/sshagentmux',
+    download_url='https://github.com/blueboxgroup/sshagentmux/tarball/v0.0.1',
     zip_safe=False,
     entry_points={
         'console_scripts': [
-            'authorization_proxy = sshagentmux.authorization_proxy:main',
-            'sshagentmux = sshagentmux.ssh_agent_mux:main'
+            'authorization_proxy=sshagentmux.authorization_proxy:main',
+            'sshagentmux=sshagentmux.ssh_agent_mux:main'
         ],
     },
     classifiers=[
@@ -45,8 +45,5 @@ setup(
         'Programming Language :: Python :: 3',
         'Programming Language :: Python :: 3.4',
         'Programming Language :: Python :: 3.3',
-        'Programming Language :: Python :: 2.7',
-        'Programming Language :: Python :: 2.6',
     ],
 )
-

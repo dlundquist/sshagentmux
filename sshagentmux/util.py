@@ -52,7 +52,7 @@ def daemonize(target=None, pidfile=None, stdin='/dev/null', stdout='/dev/null',
         raise RuntimeError('fork #1 failed.')
 
     os.chdir('/')
-    os.umask(077)
+    os.umask(0o77)
     os.setsid()
 
     # Second fork (relinquish session leadership)

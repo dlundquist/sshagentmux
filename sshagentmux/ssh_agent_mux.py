@@ -18,7 +18,7 @@ import argparse
 import logging
 import multiprocessing
 import os
-import SocketServer
+import socketserver
 import struct
 import sys
 import tempfile
@@ -101,14 +101,14 @@ class AgentMultiplexerRequestHandler(BaseAgentRequestHandler):
         return self._build_identities_answer(identities)
 
 
-class AgentMultiplexer(SocketServer.ThreadingUnixStreamServer):
+class AgentMultiplexer(socketserver.ThreadingUnixStreamServer):
     timeout = 3
 
     def __init__(self, listening_sock, default_agent_sock,
                  alternate_agent_sock):
         # XXX BaseServer is an old style class, so we need to explicitly call
         # our parents initializer
-        SocketServer.ThreadingUnixStreamServer.__init__(
+        socketserver.ThreadingUnixStreamServer.__init__(
             self, listening_sock, AgentMultiplexerRequestHandler)
 
         self.default_agent = UpstreamSocketThread(default_agent_sock)
@@ -200,8 +200,8 @@ def main():
         ready_pipeout.close()
 
         if not os.path.exists(sock_path):
-            print >>sys.stderr, 'Agent Multiplexer failed to ' \
-                'create auth socket'
+            print('Agent Multiplexer failed to create auth socket',
+                    file=sys.stderr)
             sys.exit(1)
 
     # Behave like ssh-agent(1)
@@ -211,7 +211,7 @@ def main():
         os.execvp(extra_args[0], extra_args)
     else:
         # print how to setup environment (same behavior as ssh-agent)
-        print 'SSH_AUTH_SOCK={:s}; export SSH_AUTH_SOCK;'.format(sock_path)
+        print('SSH_AUTH_SOCK={:s}; export SSH_AUTH_SOCK;'.format(sock_path))
 
 
 if __name__ == '__main__':
