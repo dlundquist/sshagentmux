@@ -16,11 +16,13 @@
 
 import argparse
 import atexit
+import fcntl
 import logging
 import os
 import queue
 import re
 import signal
+import socket
 import socketserver
 import sqlite3
 import stat
@@ -58,8 +60,8 @@ class AgentProxyRequestHandler(BaseAgentRequestHandler):
 
             response = self.SSH_AGENT_FAILURE
 
-            if os.getuid() == self.peer_uid:
-                # Forward all requests for the local user
+            if 0 == self.peer_uid or os.getuid() == self.peer_uid:
+                # Forward all requests for root or local user
                 response = self.server.agent.forward_request(request)
             elif r_type == self.SSH_AGENTC_REQUEST_RSA_IDENTITIES:
                 # Deny enumerating SSHv1 RSA identities
@@ -106,8 +108,27 @@ class AuthorizationProxy(socketserver.ThreadingUnixStreamServer):
     def __init__(self, listening_sock, db_path, upstream_sock):
         # XXX BaseServer is an old style class, so we need to explicitly call
         # our parents initializer
-        socketserver.ThreadingUnixStreamServer. \
-            __init__(self, listening_sock, AgentProxyRequestHandler)
+
+        if listening_sock:
+            socketserver.ThreadingUnixStreamServer. \
+                __init__(self, listening_sock, AgentProxyRequestHandler)
+
+            # Remove listening socket at exit
+            atexit.register(lambda: os.remove(listening_sock))
+        elif os.environ.get('LISTEN_PID') == str(os.getpid()) and 'LISTEN_FDS' in os.environ:
+            SYSTEMD_LISTEN_FDS_START = 3
+            num_fds = int(os.environ['LISTEN_FDS'])
+            for fd in range(SYSTEMD_LISTEN_FDS_START, SYSTEMD_LISTEN_FDS_START + num_fds):
+                flags = fcntl.fcntl(fd, fcntl.F_GETFD)
+                flags |= fcntl.FD_CLOEXEC
+                fcntl.fcntl(fd, fcntl.F_SETFD, flags)
+
+            socketserver.ThreadingUnixStreamServer. \
+                __init__(self, listening_sock, AgentProxyRequestHandler, bind_and_activate=False)
+
+            self.socket = socket.socket(self.address_family, self.socket_type, fileno=SYSTEMD_LISTEN_FDS_START)
+        else:
+            raise Exception('no listening socket specified and systemd socket activiation not in use')
 
         self.authorizer = Authorizer(db_path)
 
@@ -116,6 +137,7 @@ class AuthorizationProxy(socketserver.ThreadingUnixStreamServer):
         # Start first consumer thread
         self.agent = UpstreamSocketThread(upstream_sock, queue=request_queue)
         self.agent.start()
+
         # Start two additional consumer threads
         for i in range(2):
             UpstreamSocketThread(upstream_sock, queue=request_queue).start()
@@ -125,14 +147,15 @@ def authorization_proxy(options):
     auth_sock = start_agent()
 
     # Remove auth sock if is a socket
-    try:
-        stat_info = os.stat(options.socket)
-        if stat.S_ISSOCK(stat_info.st_mode):
-            os.remove(options.socket)
-        else:
-            LOG.error("auth socket %s exist", options.socket)
-    except OSError:
-        pass
+    if options.socket:
+        try:
+            stat_info = os.stat(options.socket)
+            if stat.S_ISSOCK(stat_info.st_mode):
+                os.remove(options.socket)
+            else:
+                LOG.error("auth socket %s exist", options.socket)
+        except OSError:
+            pass
 
     # Open socket with permissive permissions, socket permission enforcement
     # isn't consistant across operating systems, so administrator should
@@ -140,9 +163,6 @@ def authorization_proxy(options):
     saved_umask = os.umask(0)
     server = AuthorizationProxy(options.socket, options.database, auth_sock)
     os.umask(saved_umask)
-
-    # Remove listening socket at exit
-    atexit.register(lambda: os.remove(options.socket))
 
     def sighup_handler(signo, frame):
         server.authorizer.reload()
@@ -278,8 +298,7 @@ def main():
                         default=os.path.expanduser(
                             '~/authorization_proxy.pid'))
     parser.add_argument('--socket', help='SSH Authentication Socket path',
-                        default=os.path.expanduser(
-                            '~/authorization_proxy.sock'))
+                        default=None)
     parser.add_argument('--logfile', help='Log file', default='/dev/null')
     parser.add_argument('action')
 
@@ -302,10 +321,11 @@ def main():
             print('Not running', file=sys.stderr)
             raise SystemExit(1)
     elif args.action == 'debug':
+        logging.basicConfig(stream=sys.stderr, level=logging.DEBUG)
         authorization_proxy(args)
-    else:
-        print('Unknown command {!r}'.format(sys.argv[1]), file=sys.stderr)
-        raise SystemExit(1)
+    else: # e.g. "foreground"
+        logging.basicConfig(stream=sys.stderr, level=logging.INFO)
+        authorization_proxy(args)
 
 
 if __name__ == '__main__':

@@ -2,5 +2,5 @@
 Description=SSH Authorization Proxy
 
 [Service]
-Type=simple
-ExecStart=/usr/local/bin/authorization_proxy --database /etc/authorization_proxy.db --socket /run/authorization_proxy.sock debug
+ExecStart=/usr/local/bin/authorization_proxy --database /etc/authorization_proxy.db foreground
+DynamicUser=yes

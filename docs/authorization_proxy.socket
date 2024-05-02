@@ -1,0 +1,8 @@
+[Unit]
+Description=SSH Authorization Proxy
+
+[Socket]
+ListenStream=/run/authorization_proxy.sock
+
+[Install]
+WantedBy = multi-user.target
